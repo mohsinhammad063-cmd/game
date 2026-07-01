@@ -1,2 +1,10 @@
-127.0.0.1 - - [01/Jul/2026 10:29:26] "HEAD /index.html HTTP/1.1" 200 -
-127.0.0.1 - - [01/Jul/2026 10:39:46] "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:23:51] "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:23:51] "GET /css/style.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:23:51] "GET /js/entities.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:23:51] "GET /js/main.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:23:51] "GET /js/audio.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:24:31] "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:24:31] "GET /css/style.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:24:31] "GET /js/entities.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:24:31] "GET /js/main.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jul/2026 11:24:31] "GET /js/audio.js HTTP/1.1" 200 -

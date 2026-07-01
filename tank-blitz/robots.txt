@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hamads-tank-blitz.web.app/sitemap.xml
