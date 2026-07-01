@@ -1,0 +1,144 @@
+body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #0B1020; /* HAMAD STUDIOS Background */
+    color: #FFFFFF; /* Text */
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    user-select: none;
+}
+#game-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+canvas {
+    display: block;
+    background-color: #151B2F; /* Surface */
+    border: 4px solid #6C63FF; /* Secondary */
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+.ui-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.hud {
+    display: none;
+    width: 100%;
+    max-width: 800px;
+    padding: 15px;
+    box-sizing: border-box;
+    justify-content: space-between;
+    font-size: 20px;
+    font-weight: bold;
+    background: rgba(21, 27, 47, 0.7); /* Surface with transparency */
+    backdrop-filter: blur(10px); /* Glassmorphism */
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 2px solid rgba(108, 99, 255, 0.5);
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+}
+.health-bar-container {
+    width: 200px;
+    height: 20px;
+    background: rgba(0, 0, 0, 0.5);
+    border: 2px solid #9CA3AF; /* Muted */
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+}
+.health-bar {
+    height: 100%;
+    background: #00FF88; /* Accent */
+    width: 100%;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.enemy-health .health-bar {
+    background: #FF3B5C; /* Danger */
+}
+.screen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: rgba(11, 16, 32, 0.85); /* Background with transparency */
+    backdrop-filter: blur(12px); /* Glassmorphism */
+    -webkit-backdrop-filter: blur(12px);
+    pointer-events: auto;
+    text-align: center;
+    transition: opacity 0.5s ease-in-out;
+}
+h1 {
+    font-size: 54px;
+    color: #00E5FF; /* Primary */
+    text-shadow: 0 4px 15px rgba(0, 229, 255, 0.4);
+    margin-bottom: 20px;
+    letter-spacing: 2px;
+}
+h2 {
+    font-size: 42px;
+    color: #FF3B5C; /* Danger */
+    text-shadow: 0 4px 15px rgba(255, 59, 92, 0.4);
+}
+.btn {
+    background: rgba(108, 99, 255, 0.2); /* Secondary transparent */
+    color: #FFFFFF;
+    border: 2px solid #6C63FF; /* Secondary */
+    border-radius: 8px;
+    padding: 15px 40px;
+    font-size: 22px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    margin: 10px;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    box-shadow: 0 4px 15px rgba(108, 99, 255, 0.2);
+}
+.btn:hover {
+    background: #6C63FF; /* Secondary */
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(108, 99, 255, 0.4);
+}
+.instructions {
+    margin-top: 30px;
+    max-width: 600px;
+    background: rgba(21, 27, 47, 0.6); /* Surface with transparency */
+    backdrop-filter: blur(5px);
+    padding: 25px;
+    border-radius: 12px;
+    border: 1px solid rgba(156, 163, 175, 0.2); /* Muted border */
+    text-align: left;
+    color: #9CA3AF; /* Muted */
+    line-height: 1.6;
+}
+.instructions h3 {
+    color: #FFFFFF;
+    margin-top: 0;
+}
+.instructions b {
+    color: #00E5FF; /* Primary */
+}
+.hidden {
+    display: none !important;
+    opacity: 0;
+}

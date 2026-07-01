@@ -1,0 +1,21 @@
+{
+  "name": "Hamad's Tank Blitz",
+  "short_name": "Tank Blitz",
+  "description": "Battle Smart. Strike Fast. A premium HTML5 canvas tank game by HAMAD STUDIOS.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#0B1020",
+  "theme_color": "#00E5FF",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
