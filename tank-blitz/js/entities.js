@@ -14,6 +14,10 @@ function rectIntersect(x1, y1, w1, h1, x2, y2, w2, h2) {
 // Classes
 class Particle {
     constructor(x, y, color) {
+        this.reset(x, y, color);
+    }
+
+    reset(x, y, color) {
         this.x = x;
         this.y = y;
         let angle = Math.random() * Math.PI * 2;
@@ -23,13 +27,19 @@ class Particle {
         this.life = 1.0;
         this.color = color;
         this.size = Math.random() * 4 + 2;
+        this.active = true;
     }
+
     update(dt) {
+        if (!this.active) return;
         this.x += this.vx * dt;
         this.y += this.vy * dt;
         this.life -= dt;
+        if (this.life <= 0) this.active = false;
     }
+
     draw(ctx) {
+        if (!this.active) return;
         ctx.globalAlpha = Math.max(0, this.life);
         ctx.fillStyle = this.color;
         ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
@@ -92,7 +102,11 @@ class Rock {
         if(this.health <= 0) {
             this.active = false;
             for(let i=0; i<15; i++) {
-                particles.push(new Particle(this.x, this.y, '#643'));
+                if (window.spawnParticle) {
+                    window.spawnParticle(particles, this.x, this.y, '#643');
+                } else {
+                    particles.push(new Particle(this.x, this.y, '#643'));
+                }
             }
             if(Math.random() < 0.2) {
                 const types = ['shield', 'speed', 'rapid'];
@@ -134,6 +148,10 @@ class Rock {
 
 class Projectile {
     constructor(x, y, angle, color, owner) {
+        this.reset(x, y, angle, color, owner);
+    }
+
+    reset(x, y, angle, color, owner) {
         this.x = x;
         this.y = y;
         this.angle = angle;
@@ -145,6 +163,7 @@ class Projectile {
     }
 
     update(dt, canvas) {
+        if (!this.active) return;
         this.x += Math.cos(this.angle) * this.speed * dt;
         this.y += Math.sin(this.angle) * this.speed * dt;
 
@@ -154,6 +173,7 @@ class Projectile {
     }
 
     draw(ctx) {
+        if (!this.active) return;
         ctx.fillStyle = this.color;
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
@@ -172,18 +192,32 @@ class Tank {
         this.height = 40;
         this.speed = 150;
         this.rotSpeed = 3;
+
+        // Physics for better game feel
+        this.vx = 0;
+        this.vy = 0;
+        this.acceleration = 600;
+        this.friction = 0.90; // 0-1
+
         this.health = 100;
         this.maxHealth = 100;
         this.cooldown = 0;
         this.maxCooldown = 0.5;
 
+        // Visual effects
+        this.recoil = 0;
+        this.muzzleFlash = 0;
+
         // Demo/AI variables
         this.aiTimer = 0;
         this.aiTurn = 0;
         this.aiMove = 0;
+        this.aiState = 'PATROL'; // PATROL, ATTACK, RETREAT
+        this.aiTargetX = null;
+        this.aiTargetY = null;
     }
 
-    update(dt, isDemo, canvas, rocks, playerTank, enemyTank, isKeyPressed, projectiles, playSound, screenShake, updateHUD) {
+    update(dt, isDemo, canvas, rocks, playerTank, enemyTank, isKeyPressed, projectiles, playSound, screenShake, updateHUD, particles, joysticks = null) {
         if (this.cooldown > 0) this.cooldown -= dt;
 
         // Handle powerups
@@ -199,45 +233,121 @@ class Tank {
         let turnRight = false;
         let shoot = false;
 
+        let analogMoveX = 0;
+        let analogMoveY = 0;
+
         if (this.isPlayer && !isDemo) {
-            if (isKeyPressed(['w', 'W', 'ArrowUp'])) moveForward = true;
-            if (isKeyPressed(['s', 'S', 'ArrowDown'])) moveBackward = true;
-            if (isKeyPressed(['a', 'A', 'ArrowLeft'])) turnLeft = true;
-            if (isKeyPressed(['d', 'D', 'ArrowRight'])) turnRight = true;
-            if (isKeyPressed([' '])) shoot = true;
+            if (joysticks) {
+                // Joystick input
+                if (joysticks.move.active) {
+                    analogMoveX = joysticks.move.x;
+                    analogMoveY = joysticks.move.y;
+
+                    // Rotate tank towards movement direction visually
+                    this.angle = Math.atan2(analogMoveY, analogMoveX);
+                    moveForward = true;
+                }
+
+                if (joysticks.aim.active) {
+                    this.angle = Math.atan2(joysticks.aim.y, joysticks.aim.x);
+                    shoot = true;
+                }
+            } else {
+                // Keyboard input
+                if (isKeyPressed(['w', 'W', 'ArrowUp'])) moveForward = true;
+                if (isKeyPressed(['s', 'S', 'ArrowDown'])) moveBackward = true;
+                if (isKeyPressed(['a', 'A', 'ArrowLeft'])) turnLeft = true;
+                if (isKeyPressed(['d', 'D', 'ArrowRight'])) turnRight = true;
+                if (isKeyPressed([' '])) shoot = true;
+            }
         } else {
             // AI / Demo logic
+
+            // Check for obstacles ahead
+            let lookAheadDist = 60;
+            let checkX = this.x + Math.cos(this.angle) * lookAheadDist;
+            let checkY = this.y + Math.sin(this.angle) * lookAheadDist;
+            let obstacleAhead = false;
+
+            // Boundary checks ahead
+            if (checkX < this.width || checkX > canvas.width - this.width ||
+                checkY < this.height || checkY > canvas.height - this.height) {
+                obstacleAhead = true;
+            }
+
+            // Rock checks ahead
+            for(let r of rocks) {
+                if (distance(checkX, checkY, r.x, r.y) < r.radius + this.width) {
+                    obstacleAhead = true;
+                    break;
+                }
+            }
+
             this.aiTimer -= dt;
             if (this.aiTimer <= 0) {
                 this.aiTimer = 0.5 + Math.random() * 1.5;
 
                 let target = this.isPlayer ? enemyTank : playerTank;
                 if (target) {
+                    // Decide State
+                    if (this.health < 30) {
+                        this.aiState = 'RETREAT';
+                    } else if (distance(this.x, this.y, target.x, target.y) > 300) {
+                        this.aiState = 'PATROL';
+                    } else {
+                        this.aiState = 'ATTACK';
+                    }
+
                     let angleToTarget = Math.atan2(target.y - this.y, target.x - this.x);
+
+                    if (this.aiState === 'RETREAT') {
+                        angleToTarget += Math.PI; // Run away
+                    } else if (this.aiState === 'ATTACK' && Math.random() > 0.5) {
+                        // Strafing behavior
+                        angleToTarget += (Math.random() > 0.5 ? Math.PI/4 : -Math.PI/4);
+                    }
+
                     let angleDiff = angleToTarget - this.angle;
 
                     // Normalize angle
                     while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
                     while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
 
-                    if (angleDiff > 0.1) {
-                        this.aiTurn = 1;
-                    } else if (angleDiff < -0.1) {
-                        this.aiTurn = -1;
+                    if (obstacleAhead) {
+                        // Avoid obstacle by steering away
+                        this.aiTurn = angleDiff > 0 ? -1 : 1;
+                        this.aiMove = 1; // Keep moving to clear it
+                        this.aiTimer = 0.3; // Check more frequently when avoiding
                     } else {
-                        this.aiTurn = 0;
+                        if (angleDiff > 0.1) {
+                            this.aiTurn = 1;
+                        } else if (angleDiff < -0.1) {
+                            this.aiTurn = -1;
+                        } else {
+                            this.aiTurn = 0;
+                        }
+
+                        let dist = distance(this.x, this.y, target.x, target.y);
+
+                        if (this.aiState === 'RETREAT') {
+                            this.aiMove = 1; // Always move forward when retreating
+                        } else {
+                            if (dist > 200) {
+                                this.aiMove = 1;
+                            } else if (dist < 100) {
+                                this.aiMove = -1;
+                            } else {
+                                this.aiMove = 0;
+                            }
+                        }
                     }
 
-                    let dist = distance(this.x, this.y, target.x, target.y);
-                    if (dist > 200) {
-                        this.aiMove = 1;
-                    } else if (dist < 100) {
-                        this.aiMove = -1;
-                    } else {
-                        this.aiMove = 0;
-                    }
+                    // Re-calculate raw angle diff for shooting so it still aims at player while strafing/retreating
+                    let rawAngleDiff = Math.atan2(target.y - this.y, target.x - this.x) - this.angle;
+                    while (rawAngleDiff > Math.PI) rawAngleDiff -= Math.PI * 2;
+                    while (rawAngleDiff < -Math.PI) rawAngleDiff += Math.PI * 2;
 
-                    if (Math.abs(angleDiff) < 0.2 && dist < 400 && Math.random() > 0.3) {
+                    if (Math.abs(rawAngleDiff) < 0.3 && distance(this.x, this.y, target.x, target.y) < 400 && Math.random() > 0.3) {
                         shoot = true;
                     }
                 }
@@ -252,14 +362,41 @@ class Tank {
         if (turnLeft) this.angle -= this.rotSpeed * dt;
         if (turnRight) this.angle += this.rotSpeed * dt;
 
-        let dx = 0, dy = 0;
-        if (moveForward) {
-            dx = Math.cos(this.angle) * currentSpeed * dt;
-            dy = Math.sin(this.angle) * currentSpeed * dt;
-        } else if (moveBackward) {
-            dx = -Math.cos(this.angle) * currentSpeed * dt * 0.5;
-            dy = -Math.sin(this.angle) * currentSpeed * dt * 0.5;
+        // Apply acceleration
+        if (this.isPlayer && joysticks && joysticks.move.active) {
+            // Analog acceleration
+            this.vx += analogMoveX * this.acceleration * dt;
+            this.vy += analogMoveY * this.acceleration * dt;
+        } else {
+            // Digital acceleration
+            if (moveForward) {
+                this.vx += Math.cos(this.angle) * this.acceleration * dt;
+                this.vy += Math.sin(this.angle) * this.acceleration * dt;
+            } else if (moveBackward) {
+                this.vx -= Math.cos(this.angle) * this.acceleration * 0.5 * dt;
+                this.vy -= Math.sin(this.angle) * this.acceleration * 0.5 * dt;
+            }
         }
+
+        // Apply friction (frame-rate independent)
+        let frictionFactor = Math.pow(this.friction, dt * 60);
+        this.vx *= frictionFactor;
+        this.vy *= frictionFactor;
+
+        // Cap speed
+        let speedSquared = this.vx * this.vx + this.vy * this.vy;
+        if (speedSquared > currentSpeed * currentSpeed) {
+            let magnitude = Math.sqrt(speedSquared);
+            this.vx = (this.vx / magnitude) * currentSpeed;
+            this.vy = (this.vy / magnitude) * currentSpeed;
+        }
+
+        // Stop completely if very slow
+        if (Math.abs(this.vx) < 1) this.vx = 0;
+        if (Math.abs(this.vy) < 1) this.vy = 0;
+
+        let dx = this.vx * dt;
+        let dy = this.vy * dt;
 
         let nextX = this.x + dx;
         let nextY = this.y + dy;
@@ -296,24 +433,69 @@ class Tank {
             // Knockback / stop
             if (Math.abs(dx) > 0 || Math.abs(dy) > 0) playSound('bump');
             screenShake(3, 0.1);
+            this.vx = 0;
+            this.vy = 0;
         } else {
             this.x = nextX;
             this.y = nextY;
         }
 
+        // Dust trails when moving fast
+        if (particles && speedSquared > (currentSpeed * 0.5) * (currentSpeed * 0.5)) {
+            if (Math.random() > 0.6) {
+                let backX = this.x - Math.cos(this.angle) * this.width/2;
+                let backY = this.y - Math.sin(this.angle) * this.width/2;
+                if (window.spawnParticle) {
+                    let p = window.spawnParticle(particles, backX, backY, '#554');
+                    p.vx *= 0.2; // Slow down the dust
+                    p.vy *= 0.2;
+                    p.life = 0.5 + Math.random() * 0.5; // Shorter life
+                }
+            }
+        }
+
         if (shoot && this.cooldown <= 0) {
-            this.fire(projectiles, playSound);
+            this.fire(projectiles, playSound, particles);
+        }
+
+        // Recover recoil
+        if (this.recoil > 0) {
+            this.recoil -= 30 * dt;
+            if (this.recoil < 0) this.recoil = 0;
+        }
+
+        // Recover muzzle flash
+        if (this.muzzleFlash > 0) {
+            this.muzzleFlash -= 10 * dt;
+            if (this.muzzleFlash < 0) this.muzzleFlash = 0;
         }
     }
 
-    fire(projectiles, playSound) {
+    fire(projectiles, playSound, particles) {
         this.cooldown = (this.rapidTimer > 0) ? this.maxCooldown / 2 : this.maxCooldown;
+        this.recoil = 8; // Visual recoil amount
+        this.muzzleFlash = 1.0; // Flash intensity
+
         let barrelLength = this.height / 2 + 5;
         let spawnX = this.x + Math.cos(this.angle) * barrelLength;
         let spawnY = this.y + Math.sin(this.angle) * barrelLength;
-        projectiles.push(new Projectile(spawnX, spawnY, this.angle, this.isPlayer ? '#ff0' : '#f80', this.isPlayer ? 'player' : 'enemy'));
+
+        if (window.spawnProjectile) {
+            window.spawnProjectile(projectiles, spawnX, spawnY, this.angle, this.isPlayer ? '#ff0' : '#f80', this.isPlayer ? 'player' : 'enemy');
+        } else {
+            projectiles.push(new Projectile(spawnX, spawnY, this.angle, this.isPlayer ? '#ff0' : '#f80', this.isPlayer ? 'player' : 'enemy'));
+        }
         playSound('shoot');
 
+        // Fire particles
+        if (particles && window.spawnParticle) {
+            for(let i=0; i<5; i++) {
+                let p = window.spawnParticle(particles, spawnX, spawnY, '#fa0');
+                p.vx = Math.cos(this.angle + (Math.random()-0.5)*0.5) * (150 + Math.random()*100);
+                p.vy = Math.sin(this.angle + (Math.random()-0.5)*0.5) * (150 + Math.random()*100);
+                p.life = 0.2 + Math.random()*0.2;
+            }
+        }
     }
 
     draw(ctx) {
@@ -345,7 +527,22 @@ class Tank {
 
         // Barrel
         ctx.fillStyle = '#666';
-        ctx.fillRect(0, -3, this.height/2 + 10, 6);
+        ctx.fillRect(-this.recoil, -3, this.height/2 + 10, 6);
+
+        // Muzzle Flash
+        if (this.muzzleFlash > 0) {
+            ctx.globalAlpha = this.muzzleFlash;
+            ctx.fillStyle = '#ff0';
+            ctx.beginPath();
+            ctx.arc(this.height/2 + 15 - this.recoil, 0, 8 * this.muzzleFlash, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(this.height/2 + 15 - this.recoil, 0, 4 * this.muzzleFlash, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
 
         // Turret
         ctx.fillStyle = this.isPlayer ? '#0a0' : '#a00';
