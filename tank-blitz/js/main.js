@@ -5,6 +5,8 @@ const ctx = canvas.getContext('2d');
 const uiHUD = document.getElementById('hud');
 const uiStartScreen = document.getElementById('start-screen');
 const uiGameOverScreen = document.getElementById('game-over-screen');
+const uiPauseScreen = document.getElementById('pause-screen');
+const uiTopControls = document.getElementById('top-controls');
 const uiPlayerHealth = document.getElementById('player-health');
 const uiEnemyHealth = document.getElementById('enemy-health');
 const uiScore = document.getElementById('score');
@@ -13,6 +15,10 @@ const uiFinalScore = document.getElementById('final-score');
 const btnPlay = document.getElementById('btn-play');
 const btnDemo = document.getElementById('btn-demo');
 const btnRestart = document.getElementById('btn-restart');
+const btnResume = document.getElementById('btn-resume');
+const btnRestartPause = document.getElementById('btn-restart-pause');
+const btnPause = document.getElementById('btn-pause');
+const btnMute = document.getElementById('btn-mute');
 
 // Game Entities
 let playerTank;
@@ -50,9 +56,10 @@ class FloatingText {
 }
 
 // Game State
-let gameState = 'START'; // START, PLAYING, DEMO, GAMEOVER
+let gameState = 'START'; // START, PLAYING, DEMO, GAMEOVER, PAUSED
 let lastTime = 0;
 let score = 0;
+let isMuted = false;
 let shakeTime = 0;
 let shakeMagnitude = 0;
 let hitStopTime = 0; // The amount of time remaining in a hit-stop freeze
@@ -93,6 +100,13 @@ const joyMoveContainer = document.getElementById('joy-move-container');
 const joyMoveKnob = document.getElementById('joy-move-knob');
 const joyAimContainer = document.getElementById('joy-aim-container');
 const joyAimKnob = document.getElementById('joy-aim-knob');
+
+// Prevent scrolling while touching the canvas or joysticks
+document.addEventListener('touchmove', function(e) {
+    if (gameState === 'PLAYING') {
+        e.preventDefault();
+    }
+}, { passive: false });
 
 function handleJoystickEvent(e, isTouchEnd) {
     e.preventDefault();
@@ -236,19 +250,40 @@ function initGame(demoMode = false) {
 
     uiStartScreen.classList.add('hidden');
     uiGameOverScreen.classList.add('hidden');
+    uiPauseScreen.classList.add('hidden');
+
     if (!demoMode) {
         uiHUD.style.display = 'flex';
+        uiTopControls.classList.remove('hidden');
         // Only show mobile controls if touch is supported
         if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
             uiMobileControls.classList.remove('hidden');
         }
     } else {
         uiHUD.style.display = 'none';
+        uiTopControls.classList.add('hidden');
         uiMobileControls.classList.add('hidden');
     }
 
     lastTime = performance.now();
     requestAnimationFrame(gameLoop);
+}
+
+function togglePause() {
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        uiPauseScreen.classList.remove('hidden');
+    } else if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        uiPauseScreen.classList.add('hidden');
+        lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+    }
+}
+
+function toggleMute() {
+    isMuted = !isMuted;
+    btnMute.innerText = isMuted ? '🔇' : '🔊';
 }
 
 function gameOver() {
@@ -274,7 +309,7 @@ function hitStop(duration) {
 }
 
 function gameLoop(timestamp) {
-    if (gameState === 'START' || gameState === 'GAMEOVER') return;
+    if (gameState === 'START' || gameState === 'GAMEOVER' || gameState === 'PAUSED') return;
 
     const deltaTime = (timestamp - lastTime) / 1000;
     lastTime = timestamp;
@@ -460,3 +495,23 @@ function draw() {
 btnPlay.addEventListener('click', () => initGame(false));
 btnDemo.addEventListener('click', () => initGame(true));
 btnRestart.addEventListener('click', () => initGame(false));
+btnResume.addEventListener('click', togglePause);
+btnRestartPause.addEventListener('click', () => { togglePause(); initGame(false); });
+btnPause.addEventListener('click', togglePause);
+btnMute.addEventListener('click', toggleMute);
+
+// Handle canvas resizing
+function resizeCanvas() {
+    const container = document.getElementById('game-container');
+    const containerWidth = container.clientWidth;
+    const containerHeight = container.clientHeight;
+
+    // Use default logical resolution 800x600 for scaling calculations
+    const scale = Math.min(containerWidth / 800, containerHeight / 600) * 0.95;
+
+    canvas.style.transform = `scale(${scale})`;
+    canvas.style.transformOrigin = 'center center';
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
