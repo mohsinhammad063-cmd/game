@@ -1,7 +1,7 @@
 {
   "name": "tank-blitz-tests",
   "version": "1.0.0",
-  "dependencies": {
+  "devDependencies": {
     "playwright": "^1.61.1"
   }
 }
